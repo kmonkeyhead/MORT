@@ -529,7 +529,7 @@ namespace MORT
             // 
             _geminiThinkingBudget.AutoSize = false;
             _geminiThinkingBudget.Location = new System.Drawing.Point(15, 111);
-            _geminiThinkingBudget.Maximum = 3;
+            _geminiThinkingBudget.Maximum = 4;
             _geminiThinkingBudget.Name = "_geminiThinkingBudget";
             _geminiThinkingBudget.Size = new System.Drawing.Size(341, 23);
             _geminiThinkingBudget.TabIndex = 23;

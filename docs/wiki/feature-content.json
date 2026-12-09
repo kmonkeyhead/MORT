@@ -183,6 +183,7 @@
     "implementation": [
       "번역기별 언어 코드 표는 TransManager에서 TranslateLanguageService로 옮겼다. 번역 언어를 한 쌍으로 합치면서 코드 변환이 설정·UI·번역기 초기화에 모두 걸리게 되어, 매니저 안에 두면 UI를 채우는 일까지 매니저가 계속 하게 된다.",
       "TransManager는 TransType과 언어 코드 매핑을 기준으로 제공자를 선택한다. 사용자 번역 사전과 이전 결과 파일을 먼저 확인해 동일 문장 호출을 줄인다.",
+      "Gemini 4 기본 목록에서는 gemini-4-hydrogen과 gemini-4-neon을 선택할 수 있다. 커스텀 모델 기본값은 gemini-3.8-flash다. 3.5 Flash-Lite에서 ‘최소’는 MINIMAL을, ‘낮음’은 LOW를 보낸다. 3.8 Flash와 Gemini 4 계열은 두 단계 모두 LOW를 보낸다. 응답이 여러 부분이면 첫 번째 후보에서 추론을 제외한 번역문을 순서대로 이어 붙인다. Gemini가 번역문을 반환하지 않으면 차단 또는 종료 사유를 표시하고 번역 기억에 저장하지 않는다.",
       "GetTransLinesAsync는 다중 문자열을 제공자 특성에 맞게 묶거나 나눈다. Gemini는 프롬프트와 응답 한도를 고려한 분할 경로를 사용하며 db와 hdTrans는 네트워크 API와 다른 방식으로 처리한다.",
       "각 TransAPI 클래스는 인증, 요청 형식, 응답 파싱을 소유한다. Manager는 선택과 공통 캐시를 담당하고 제공자 세부 구현을 한 형식으로 억지로 통합하지 않는다.",
       "Google Basic은 현재 Google 웹 번역의 MkEWBc batchexecute를 먼저 호출하고, 실패하면 기존 gtx, 두 정상 품질 경로가 모두 실패하면 dict-chrome-ex 저품질 경로를 사용한다. 저품질 상태는 번역 패널에 계속 표시하며, 번역 결과의 [저품질] 접두사는 디버그 탭의 '번역 결과에 [저품질] 표시하기'를 켠 경우에만 추가한다."

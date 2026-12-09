@@ -776,7 +776,7 @@ namespace MORT
             data.ChromeBridgeTimeout = SettingDataFactory.Create<int>(KeyChromeBridgeTimeout, data.ParseList, Service.ChromeBridge.ChromeBridgeService.DefaultTimeout);
 
             data.GeminiCommand = SettingDataFactory.Create<string>(KeyGeminiCommand, data.ParseList, "");
-            data.GeminiModel = SettingDataFactory.Create<string>(KeyGeminiModel, data.ParseList, "gemini-2.0-flash");
+            data.GeminiModel = SettingDataFactory.Create<string>(KeyGeminiModel, data.ParseList, "gemini-3.8-flash");
             data.GeminiDisableDefaultCommand = SettingDataFactory.Create<bool>(KeyGeminiIncludeDefaultCommand, data.ParseList, false);
             data.GeminiPreset = SettingDataFactory.Create(
                 KeyGeminiPreset,

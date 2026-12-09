@@ -20,9 +20,12 @@ namespace MORT.Service.Gemini
             GeminiConfigModels.Clear();
             GeminiConfigModels.Add(new GeminiConfigModel(GeminiVersionType.Gemini3x, "gemini-3.1-flash-lite", false));
             GeminiConfigModels.Add(new GeminiConfigModel(GeminiVersionType.Gemini3x, "gemini-3.5-flash-lite", false));
+            GeminiConfigModels.Add(new GeminiConfigModel(GeminiVersionType.Gemini3x, "gemini-3.8-flash", false));
             GeminiConfigModels.Add(new GeminiConfigModel(GeminiVersionType.Gemini3x, "gemini-3.6-flash", false));
             GeminiConfigModels.Add(new GeminiConfigModel(GeminiVersionType.Gemini3x, "gemini-3.5-flash", false));        
             GeminiConfigModels.Add(new GeminiConfigModel(GeminiVersionType.Gemini3x, "gemini-3.1-pro-preview", true));
+            GeminiConfigModels.Add(new GeminiConfigModel(GeminiVersionType.Gemini3x, "gemini-4-hydrogen", false));
+            GeminiConfigModels.Add(new GeminiConfigModel(GeminiVersionType.Gemini3x, "gemini-4-neon", false));
             GeminiConfigModels.Add(new GeminiConfigModel(GeminiVersionType.Other, "custom", false));
         }
 
@@ -34,24 +37,10 @@ namespace MORT.Service.Gemini
 
         public object CreateCustomRequestBody(string modelName, string command, string requestText)
         {
-            // 1. modelName이 gemini-2로 시작하면 GeminiVersionType은 2x, 그 외에는 3x
-            GeminiVersionType versionType;
-            if(modelName.StartsWith("gemini-2", StringComparison.OrdinalIgnoreCase))
-            {
-                versionType = GeminiVersionType.Gemini2x;
-            }
-            else
-            {
-                versionType = GeminiVersionType.Gemini3x;
-            }
-
-            // 2. 모델 이름에서 pro가 포함되어 있으면 pro
             bool isPro = modelName.Contains("pro", StringComparison.OrdinalIgnoreCase);
 
-            // 3. GeminiConfigModel 생성
-            var cfg = new GeminiConfigModel(versionType, modelName, isPro);
+            var cfg = new GeminiConfigModel(GeminiVersionType.Gemini3x, modelName, isPro);
 
-            // 4. CreateRequestBody에 넣어 반환
             return CreateRequestBody(cfg, command, requestText);
         }
 
@@ -61,7 +50,6 @@ namespace MORT.Service.Gemini
 
             var geminiPreset = AdvencedOptionManager.GeminiPreset;
             float temperatureValue = geminiPreset.TemperatureValue / 100.0f;
-            int thinkingBudgetValue = geminiPreset.ThinkingBudgetValue > 0 ? 512 : 0;
             int outputTokenLimit = geminiPreset.TokenLimitValue;
 
             var safetySettingsParms = new[]
@@ -79,8 +67,7 @@ namespace MORT.Service.Gemini
             };
 
 
-            // 2x 모델은 thinkingConfig 포함, 3x 모델은 thinkingConfig 제외
-            if(cfg.VersionType == GeminiVersionType.Gemini2x)
+            if(cfg.VersionType == GeminiVersionType.Gemini3x)
             {
                 var requestBody = new
                 {
@@ -92,27 +79,7 @@ namespace MORT.Service.Gemini
                     safetySettings = safetySettingsParms,
                     generationConfig = new
                     {
-                        thinkingConfig = CreateThinkingConfigFor2x(geminiPreset.ThinkingBudgetValue, cfg.Pro),
-                        temperature = temperatureValue,
-                        maxOutputTokens = outputTokenLimit
-                    }
-                };
-                return requestBody;
-            }
-            else if(cfg.VersionType == GeminiVersionType.Gemini3x)
-            {
-                var requestBody = new
-                {
-                    system_instruction = systemInstruction,
-                    contents = new[]
-                    {
-                        new { role = "user", parts = new[] { new { text = requestText } } }
-                    },
-                    safetySettings = safetySettingsParms,
-                    generationConfig = new
-                    {
-                        // 3x 계열은 thinkingConfig를 제외(모델/버전에 따라 다를 수 있음)
-                        thinkingConfig = CreateThinkingConfigFor3x(geminiPreset.ThinkingBudgetValue, cfg.Pro),
+                        thinkingConfig = CreateThinkingConfigFor3x(geminiPreset.ThinkingBudgetValue, cfg),
                         temperature = temperatureValue,
                         maxOutputTokens = outputTokenLimit
                     }
@@ -125,37 +92,18 @@ namespace MORT.Service.Gemini
             }
         }
 
-        private object CreateThinkingConfigFor2x(int rawThinking, bool pro)
-        {
-            // 0,2,3 -> 생략
-            // 0 기본값 -모두 동적 사용
-            // 1 최소값 - -1, pro는 512
-            // 2 중간 / 3 최대 - 모두 동적 사고로 사용
-            if(rawThinking == 0 || rawThinking == 2 || rawThinking == 3)
-            {
-                return new { include_thoughts = false };
-            }
-
-            int thinkingBudgetValue = -1;
-
-            if(rawThinking == 1)
-            {
-                thinkingBudgetValue = pro ? 512 : 0;
-            }
-
-            return new { thinkingBudget = thinkingBudgetValue, include_thoughts = false };
-        }
-
-        private object CreateThinkingConfigFor3x(int rawThinking, bool pro)
+        private object CreateThinkingConfigFor3x(int rawThinking, GeminiConfigModel cfg)
         {
             // 0 - 기본값 모두 high다
 
             string thinkingLevel = rawThinking switch
             {
                 0 => "HIGH",
-                1 => pro ? "LOW" : "MINIMAL",
-                2 => pro ? "LOW" : "MEDIUM",
+                1 => cfg.Pro || cfg.ModelName.Equals("gemini-3.8-flash", StringComparison.OrdinalIgnoreCase)
+                    || cfg.ModelName.StartsWith("gemini-4-", StringComparison.OrdinalIgnoreCase) ? "LOW" : "MINIMAL",
+                2 => cfg.Pro ? "LOW" : "MEDIUM",
                 3 => "HIGH",
+                4 => "LOW",
                 _ => throw new ArgumentOutOfRangeException(nameof(rawThinking), $"Unexpected thinking level: {rawThinking}")
             };
 
