@@ -260,12 +260,20 @@ namespace MORT
             _geminiTokenLimit.Value = value;
         }
 
+        // Keep the saved values for Medium and High when inserting Low on the slider.
+        private static readonly int[] GeminiThinkingValues = { 0, 1, 4, 2, 3 };
+
         private void RenderGeminiThinkingBudget(int value)
         {
 
-            string text = LocalizeManager.LocalizeManager.GetLocalizeString($"Adv Gemini Thinking Budget {value}", $"{value}");
+            string text = value switch
+            {
+                4 when LocalizeManager.LocalizeManager.Language == AppLanguage.Korea => "낮음",
+                4 => "LOW",
+                _ => LocalizeManager.LocalizeManager.GetLocalizeString($"Adv Gemini Thinking Budget {value}", $"{value}")
+            };
             _lbThinkingBudget.Text = text;
-            _geminiThinkingBudget.Value = value;
+            _geminiThinkingBudget.Value = Array.IndexOf(GeminiThinkingValues, value);
         }
 
         private void RenderGeminiTemperature(int value)
@@ -414,7 +422,7 @@ namespace MORT
             {
                 presetType = GeminiPresetValue.CustomPreset;
             }
-            GeminiPresetValue preset = new GeminiPresetValue((int)_geminiTemperature.Value, (int)_geminiThinkingBudget.Value, (int)_geminiTokenLimit.Value, presetType);
+            GeminiPresetValue preset = new GeminiPresetValue((int)_geminiTemperature.Value, GeminiThinkingValues[_geminiThinkingBudget.Value], (int)_geminiTokenLimit.Value, presetType);
             AdvencedOptionManager.SetGeminiPreset(preset);
 
             int chromeBridgeIndex = Math.Max(0, cbChromeBridgeEngine.SelectedIndex);
@@ -1134,7 +1142,7 @@ namespace MORT
             {
                 return;
             }
-            RenderGeminiThinkingBudget(_geminiThinkingBudget.Value);
+            RenderGeminiThinkingBudget(GeminiThinkingValues[_geminiThinkingBudget.Value]);
         }
 
         private void rbGeminiPresetDefault_CheckedChanged(object sender, EventArgs e)

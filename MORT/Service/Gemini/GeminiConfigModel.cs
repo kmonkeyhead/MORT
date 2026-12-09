@@ -10,7 +10,6 @@ namespace MORT.Service.Gemini
 
     public enum GeminiVersionType
     {
-        Gemini2x,
         Gemini3x,
         Other
 

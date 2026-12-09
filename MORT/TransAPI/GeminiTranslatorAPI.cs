@@ -1,9 +1,10 @@
 using MORT.Service.Gemini;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System;
+using System.Linq;
 using System.Net.Http;
 using System.Text;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -101,35 +102,35 @@ namespace MORT.TransAPI
                     log += "----------------------------" + System.Environment.NewLine;
                     log += $"Start Gemini - {ocrText}";
                     Logger.Logger.IncrementTrans();
-                    HttpResponseMessage response = await httpClient.PostAsync($"{apiEndpoint}?key={_apiKey}", content, linkedCts.Token);
-                    response.EnsureSuccessStatusCode();
-
-                    var jsonResponse = await response.Content.ReadAsStringAsync();
-
-                    using(JsonDocument doc = JsonDocument.Parse(jsonResponse))
+                    using var response = await httpClient.PostAsync($"{apiEndpoint}?key={_apiKey}", content, linkedCts.Token);
+                    var jsonResponse = await response.Content.ReadAsStringAsync(linkedCts.Token);
+                    if (!response.IsSuccessStatusCode)
                     {
-                        JsonElement root = doc.RootElement;
-
-                        // promptFeedback 속성이 있는지 확인
-                        if(root.TryGetProperty("promptFeedback", out JsonElement feedback))
-                        {
-                            // blockReason 속성이 있는지 확인
-                            if(feedback.TryGetProperty("blockReason", out JsonElement reason))
-                            {
-                                string reasonValue = reason.GetString();
-                                // 대소문자 구분 없이 "PROHIBITED_CONTENT"인지 확인
-                                if(string.Equals(reasonValue, "PROHIBITED_CONTENT", StringComparison.OrdinalIgnoreCase))
-                                {
-                                    // 차단된 콘텐츠일 때의 처리 로직
-                                    return (string.Empty, GeminiErrorType.ProhibitedContent);
-                                }
-                            }
-                        }
+                        // Status values are enough to diagnose quota and model access without logging credentials.
+                        string error = $"Gemini {modelName}: HTTP {(int)response.StatusCode} {response.ReasonPhrase}";
+                        Logger.Logger.AddLog(error);
+                        return (error, GeminiErrorType.NormalError);
                     }
 
+                    var root = JObject.Parse(jsonResponse);
+                    string blockReason = (string)root["promptFeedback"]?["blockReason"];
+                    if (string.Equals(blockReason, "PROHIBITED_CONTENT", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return (string.Empty, GeminiErrorType.ProhibitedContent);
+                    }
 
-                    dynamic responseObject = JsonConvert.DeserializeObject(jsonResponse);
-                    string translatedText = responseObject?.candidates?[0]?.content?.parts?[0]?.text;
+                    var candidate = root["candidates"]?.First;
+                    var parts = candidate?["content"]?["parts"] as JArray;
+                    string translatedText = parts == null ? null : string.Concat(parts.OfType<JObject>()
+                        .Where(part => (bool?)part["thought"] != true)
+                        .Select(part => (string)part["text"]));
+                    if (string.IsNullOrWhiteSpace(translatedText))
+                    {
+                        string reason = blockReason ?? (string)candidate?["finishReason"] ?? "NO_TEXT";
+                        string error = $"Gemini {modelName}: 번역문이 없습니다 ({reason}).";
+                        Logger.Logger.AddLog(error);
+                        return (error, GeminiErrorType.NormalError);
+                    }
                     log += "----------------------------" + System.Environment.NewLine;
 
                     log += $"result - {translatedText}" + System.Environment.NewLine;
@@ -137,8 +138,7 @@ namespace MORT.TransAPI
                     log += "=============================" + System.Environment.NewLine;
 
                     Logger.Logger.AddLog(log);
-                    //TODO : 블락된 사유 처리가 필요함
-                    return (translatedText?.Trim(), GeminiErrorType.None);
+                    return (translatedText.Trim(), GeminiErrorType.None);
                 }
                 catch(OperationCanceledException)
                 {
